@@ -2007,4 +2007,116 @@
     })();
   </script>
 
+
+<!-- Nhạc nền hộp nhạc / piano nhẹ nhàng (Web Audio API) -->
+<button id="music-toggle-btn" type="button" aria-label="Bật/tắt nhạc nền"
+  style="position:fixed;top:14px;right:14px;z-index:9999;display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:rgba(255,248,242,0.92);border:1px solid rgba(89,24,30,0.22);color:#59181E;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,0.12);backdrop-filter:blur(6px);cursor:pointer;">
+  <span id="music-icon">🎵</span>
+  <span id="music-label">Bật nhạc</span>
+</button>
+<script>
+(function() {
+  let audioCtx = null;
+  let isPlaying = false;
+  let timer = null;
+  let step = 0;
+
+  // Vòng hợp âm nhẹ nhàng, tình cảm (C - G/B - Am - F - Dm - G)
+  const melody = [
+    // Freq (Hz), duration (s)
+    [523.25, 0.7], [659.25, 0.7], [783.99, 0.9], [659.25, 0.5],
+    [493.88, 0.7], [587.33, 0.7], [783.99, 0.9], [587.33, 0.5],
+    [440.00, 0.7], [523.25, 0.7], [659.25, 0.9], [523.25, 0.5],
+    [349.23, 0.7], [440.00, 0.7], [523.25, 1.0], [440.00, 0.5],
+    [392.00, 0.7], [493.88, 0.7], [587.33, 0.9], [523.25, 0.5],
+    [523.25, 1.4]
+  ];
+  const bass = [261.63, 246.94, 220.00, 174.61, 196.00, 261.63];
+
+  const btn = document.getElementById('music-toggle-btn');
+  const icon = document.getElementById('music-icon');
+  const label = document.getElementById('music-label');
+
+  function updateUI() {
+    if (isPlaying) {
+      icon.textContent = '🎶';
+      label.textContent = 'Tắt nhạc';
+    } else {
+      icon.textContent = '🔇';
+      label.textContent = 'Bật nhạc';
+    }
+  }
+
+  function playNote(freq, startTime, duration, vol) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.exponentialRampToValueAtTime(vol, startTime + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 1.4);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(startTime);
+    osc.stop(startTime + duration * 1.45);
+  }
+
+  function scheduleNext() {
+    if (!isPlaying || !audioCtx) return;
+    const [freq, dur] = melody[step % melody.length];
+    const now = audioCtx.currentTime;
+    playNote(freq, now, dur, 0.06);
+    if (step % 4 === 0) {
+      const bFreq = bass[Math.floor(step / 4) % bass.length];
+      playNote(bFreq, now, 2.2, 0.035);
+    }
+    step++;
+    timer = setTimeout(scheduleNext, dur * 1000);
+  }
+
+  function startMusic() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    if (!isPlaying) {
+      isPlaying = true;
+      updateUI();
+      scheduleNext();
+    }
+  }
+
+  function stopMusic() {
+    isPlaying = false;
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    updateUI();
+  }
+
+  btn.addEventListener('click', function(e) {
+    e.stopPropagation();
+    if (isPlaying) stopMusic();
+    else startMusic();
+  });
+
+  // Tự phát nhẹ nhàng ngay lần chạm/bấm đầu tiên vào thiệp
+  function autoStartOnce() {
+    startMusic();
+    document.removeEventListener('pointerdown', autoStartOnce);
+    document.removeEventListener('click', autoStartOnce);
+  }
+  document.addEventListener('pointerdown', autoStartOnce, { once: true });
+  document.addEventListener('click', autoStartOnce, { once: true });
+})();
+</script>
+
 </body></html>
